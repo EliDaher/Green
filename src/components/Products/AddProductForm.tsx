@@ -22,6 +22,11 @@ import WarehouseSelect from "../Warehouses/WarehouseSelect";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
 import { useProductsGrouping } from "@/hooks/useProductsGrouping";
+import { useCategories } from "@/hooks/useCategories";
+import CreateCategoryForm from "@/components/Categories/CreateCategoryForm";
+import AddWarehouse from "@/components/Warehouses/AddWarehouse";
+import CashboxSelector from "@/components/FinancialStatement/CashboxSelector";
+import { CashboxId } from "@/services/cashboxes";
 
 type FormValues = z.infer<typeof addProductSchema>;
 
@@ -36,13 +41,23 @@ export default function AddProductForm({
 }) {
   const { groupByCategory } = useProductsGrouping();
   const groupedProducts = groupByCategory();
-  const categoriesName = Object.keys(groupedProducts).map(c => {
+  const { data: savedCategories = [] } = useCategories();
+  const [openCategory, setOpenCategory] = React.useState(false);
+  const [openWarehouse, setOpenWarehouse] = React.useState(false);
+  const [cashboxId, setCashboxId] = React.useState<CashboxId>("cash");
+  const categoriesName = Array.from(
+    new Map(
+      [...savedCategories.map((category) => category.name), ...Object.keys(groupedProducts)]
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .map((name) => [name.toLocaleLowerCase(), name]),
+    ).values(),
+  ).map(c => {
     return {
       id: c,
       name: c
     }
   });
-  console.log(categoriesName);
 
   const queryClient = useQueryClient();
   const [openSupplier, setOpenSupplier] = React.useState(false);
@@ -173,6 +188,7 @@ export default function AddProductForm({
         currency: values.currency!,
         exchangeRate: values.exchangeRate,
         amount_base: values.payPrice * values.exchangeRate,
+        cashboxId,
         totalPrice: total,
         paymentStatus: "pending",
         remainingDebt,
@@ -189,135 +205,174 @@ export default function AddProductForm({
       title={row ? "تعديل المنتج" : "شراء منتجات"}
       isOpen={isOpen}
       setIsOpen={setIsOpen}
+      dialogClassName="max-w-4xl"
+      contentClassName="space-y-0 p-0"
+      footer={
+        <div dir="rtl" className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
+            إلغاء
+          </Button>
+          <Button form="product-purchase-form" type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? "جارٍ الحفظ..." : row ? "حفظ التعديلات" : "إضافة المنتج"}
+          </Button>
+        </div>
+      }
     >
+      <CreateCategoryForm
+        isOpen={openCategory}
+        setIsOpen={setOpenCategory}
+        onCreated={(category) => setValue("category", category.name, { shouldValidate: true })}
+      />
+      <AddWarehouse
+        isOpen={openWarehouse}
+        setIsOpen={setOpenWarehouse}
+        onCreated={(warehouse) => setValue("warehouse", warehouse.name, { shouldValidate: true })}
+      />
       <form
+        id="product-purchase-form"
         dir="rtl"
         onSubmit={handleSubmit(onSubmit)}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[75vh] overflow-y-auto overflow-x-hidden"
+        className="space-y-6 p-5 sm:p-6"
       >
-        <FormInput
-          label="اسم المنتج"
-          {...register("name")}
-          error={errors.name?.message}
-        />
-        <FormInput
-          label="رمز المنتج"
-          {...register("code")}
-          error={errors.code?.message}
-        />
-        
-        <Controller
-          control={control}
-          name="category"
-          render={({ field }) => (
-            <FormInput label="الصنف" {...field} options={categoriesName} />
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="warehouse"
-          render={({ field }) => (
-            <WarehouseSelect
-              label="المستودع"
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
-
-        <FormInput label="سعر الشراء" type="number" {...register("payPrice")} />
-        <FormInput
-          label="سعر المبيع"
-          type="number"
-          {...register("sellPrice")}
-        />
-        <FormInput label="الكمية" type="number" {...register("quantity")} />
-        <FormInput label="الواحدة" {...register("unit")} />
-        <FormInput
-          label="تكلفة النقل (اختياري)"
-          type="number"
-          {...register("transferCost")}
-          error={errors.transferCost?.message}
-        />
-        <FormInput
-          label="تاريخ العملية (اختياري)"
-          type="date"
-          {...register("date")}
-          error={errors.date?.message}
-        />
-
-        {/* نوع الدفع */}
-        <div className="md:col-span-2 grid grid-cols-3 gap-2">
-          {(["cash", "part", "debt"] as const).map((v) => (
-            <Button
-              key={v}
-              type="button"
-              variant={isDebt === v ? "default" : "outline"}
-              onClick={() => setValue("isDebt", v)}
-            >
-              {v === "cash" ? "نقداً" : v === "part" ? "جزئي" : "دين"}
-            </Button>
-          ))}
-        </div>
-
-        {isDebt === "part" && (
-          <FormInput
-            label="قيمة الدفعة"
-            type="number"
-            {...register("partValue")}
-          />
-        )}
-
-        {isDebt !== "debt" && (
-          <>
+        <section className="space-y-4">
+          <div>
+            <h3 className="font-semibold">بيانات المنتج</h3>
+            <p className="text-sm text-muted-foreground">عرّف المنتج ومكان تخزينه.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormInput label="اسم المنتج" {...register("name")} error={errors.name?.message} />
+            <FormInput label="رمز المنتج" {...register("code")} error={errors.code?.message} />
             <Controller
               control={control}
-              name="currency"
+              name="category"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger className="mt-6">
-                    <SelectValue placeholder="العملة" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="USD">USD</SelectItem>
-                    <SelectItem value="SYP">SYP</SelectItem>
-                  </SelectContent>
-                </Select>
+                <FormInput
+                  label="الصنف"
+                  {...field}
+                  options={categoriesName}
+                  error={errors.category?.message}
+                  labelAction={
+                    <button
+                      type="button"
+                      onClick={() => setOpenCategory(true)}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      + صنف جديد
+                    </button>
+                  }
+                />
               )}
             />
+            <Controller
+              control={control}
+              name="warehouse"
+              render={({ field }) => (
+                <WarehouseSelect
+                  label="المستودع"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onAddWarehouse={() => setOpenWarehouse(true)}
+                />
+              )}
+            />
+          </div>
+        </section>
 
+        <section className="space-y-4 border-t border-border/60 pt-5">
+          <div>
+            <h3 className="font-semibold">الكمية والتسعير</h3>
+            <p className="text-sm text-muted-foreground">أدخل المخزون والأسعار لكل وحدة.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormInput label="الكمية" type="number" {...register("quantity")} />
+            <FormInput label="الوحدة" {...register("unit")} />
+            <FormInput label="سعر الشراء" type="number" {...register("payPrice")} />
+            <FormInput label="سعر المبيع" type="number" {...register("sellPrice")} />
+          </div>
+        </section>
+
+        <section className="space-y-4 rounded-xl border border-primary/15 bg-primary/5 p-4 sm:p-5">
+          <div>
+            <h3 className="font-semibold">الدفع والمورد</h3>
+            <p className="text-sm text-muted-foreground">حدّد طريقة الدفع والمورد المسؤول عن العملية.</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {(["cash", "part", "debt"] as const).map((v) => (
+              <Button
+                key={v}
+                type="button"
+                variant={isDebt === v ? "default" : "outline"}
+                className="h-11"
+                onClick={() => setValue("isDebt", v)}
+              >
+                {v === "cash" ? "نقداً" : v === "part" ? "جزئي" : "دين"}
+              </Button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {isDebt === "part" && (
+              <FormInput label="قيمة الدفعة" type="number" {...register("partValue")} />
+            )}
+
+            {isDebt !== "debt" && (
+              <>
+                <div className="sm:col-span-2">
+                  <CashboxSelector
+                    cashboxId={cashboxId}
+                    onCashboxChange={setCashboxId}
+                    currency={currency || "USD"}
+                    onCurrencyChange={(value) => setValue("currency", value as "USD" | "SYP", { shouldValidate: true })}
+                  />
+                </div>
+                <FormInput
+                  label="سعر الصرف"
+                  type="number"
+                  disabled={currency === "USD"}
+                  {...register("exchangeRate")}
+                />
+              </>
+            )}
+            <div className="sm:col-span-2">
+              <Controller
+                control={control}
+                name="supplierId"
+                render={({ field }) => (
+                  <SupplierSelect
+                    isOpen={openSupplier}
+                    setIsOpen={setOpenSupplier}
+                    supplierId={field.value}
+                    setSupplierId={field.onChange}
+                    withDataTable
+                  />
+                )}
+              />
+            </div>
+          </div>
+        </section>
+
+        <details className="group rounded-xl border border-border/70">
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium marker:hidden">
+            <span className="flex items-center justify-between">
+              خيارات إضافية
+              <span className="text-muted-foreground transition-transform group-open:rotate-180">⌄</span>
+            </span>
+          </summary>
+          <div className="grid grid-cols-1 gap-4 border-t border-border/70 p-4 sm:grid-cols-2">
             <FormInput
-              label="سعر الصرف"
+              label="تكلفة النقل (اختياري)"
               type="number"
-              disabled={currency === "USD"}
-              {...register("exchangeRate")}
+              {...register("transferCost")}
+              error={errors.transferCost?.message}
             />
-          </>
-        )}
-
-        <Controller
-          control={control}
-          name="supplierId"
-          render={({ field }) => (
-            <SupplierSelect
-              className="mt-6"
-              isOpen={openSupplier}
-              setIsOpen={setOpenSupplier}
-              supplierId={field.value}
-              setSupplierId={field.onChange}
-              withDataTable
+            <FormInput
+              label="تاريخ العملية (اختياري)"
+              type="date"
+              {...register("date")}
+              error={errors.date?.message}
             />
-          )}
-        />
-
-        <Button
-          className="md:col-span-2"
-          type="submit"
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending ? "جارٍ الحفظ..." : row ? "تعديل" : "إضافة"}
-        </Button>
+          </div>
+        </details>
       </form>
     </PopupForm>
   );

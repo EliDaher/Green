@@ -7,7 +7,6 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import getAllPayments from "@/services/payments";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  TrendingUp,
   Wallet,
   ArrowDownCircle,
   CalendarIcon,
@@ -38,6 +37,8 @@ import Loading from "@/components/ui/custom/Loading";
 import ConfirmForm from "@/components/ui/custom/ConfirmForm";
 import { deletePayment } from "@/services/payments";
 import { toast } from "sonner";
+import { getCashboxBalances } from "@/services/cashboxes";
+import CashboxTransferForm from "@/components/FinancialStatement/CashboxTransferForm";
 
 export default function FinancialStatement() {
   const [isOpenPay, setIsOpenPay] = useState(false);
@@ -47,6 +48,10 @@ export default function FinancialStatement() {
   const { data: payments, isLoading } = useQuery<Payment[]>({
     queryKey: ["payments-table"],
     queryFn: () => getAllPayments(),
+  });
+  const { data: cashboxBalances = [] } = useQuery({
+    queryKey: ["cashbox-balances"],
+    queryFn: getCashboxBalances,
   });
 
   const deletePaymentMutation = useMutation({
@@ -90,6 +95,7 @@ export default function FinancialStatement() {
     { label: "المعرف", key: "id", hidden: true },
     { label: "النوع", key: "type", sortable: true },
     { label: "المبلغ", key: "amount", sortable: true },
+    { label: "الصندوق", key: "cashboxLabel", sortable: true },
     { label: "الوصف", key: "note", sortable: true },
     {
       label: "التاريخ",
@@ -122,24 +128,22 @@ export default function FinancialStatement() {
       }, {});
   }, [payments]);
 
-  const totals = useMemo(() => {
-    return payments?.reduce<Record<string, number>>((acc, curr) => {
-      const currency = curr.currency.toUpperCase();
-
-      const value = currency === "USD" ? Number(curr.amount) : Number(curr.amount_base);
-
-      acc[currency] = (acc[currency] || 0) + value;
-
-      return acc;
-    }, {});
-  }, [payments]);
-
   return (
     <DashboardLayout>
       <div dir="rtl" className="space-y-6">
         {/* البطاقات الإحصائية */}
         { isLoading ? <Loading /> :
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {cashboxBalances.map((box) => (
+              <StatsCard
+                key={box.id}
+                title={box.name}
+                value={formatNumber(box.balances.SYP || 0)}
+                icon={Wallet}
+                description={`SYP: ${formatNumber(box.balances.SYP || 0)} • USD: ${formatNumber(box.balances.USD || 0)}`}
+                onlyAdmin={true}
+              />
+            ))}
             {todaystotals &&
               Object.entries(todaystotals).map(([currency, total]) => (
                 <StatsCard
@@ -150,18 +154,6 @@ export default function FinancialStatement() {
                 />
               ))}
 
-            {totals &&
-              Object.entries(totals).map(([currency, total]) => (
-                <div>
-                  <StatsCard
-                    title="الرصيد الحالي"
-                    value={formatNumber(total) || 0}
-                    icon={TrendingUp}
-                    description={currency}
-                    onlyAdmin={true}
-                  />
-                </div>
-              ))}
             <StatsCard
               title="إجمالي المرتجع"
               value={formatNumber(returns)}
@@ -177,6 +169,7 @@ export default function FinancialStatement() {
               <div className="flex gap-2">
                 <AddBalanceForm isOpen={isOpen} setIsOpen={setIsOpen} />
                 <TakeBalanceForm isOpen={isOpenPay} setIsOpen={setIsOpenPay} />
+                <CashboxTransferForm />
               </div>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -231,7 +224,10 @@ export default function FinancialStatement() {
               <DataTable
                 title=""
                 columns={paymentsColumns}
-                data={filteredPayments ? [...filteredPayments].reverse() : []}
+                data={filteredPayments ? [...filteredPayments].reverse().map((payment) => ({
+                  ...payment,
+                  cashboxLabel: payment.cashboxId === "sham_cash" ? "شام كاش" : "صندوق نقدي",
+                })) : []}
                 renderRowActions={(row) => (
                   <ConfirmForm
                     title="حذف الدفعة"

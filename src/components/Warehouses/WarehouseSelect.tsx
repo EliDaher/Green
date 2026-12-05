@@ -14,6 +14,7 @@ interface Props {
   value?: string;
   onChange: (value: string) => void;
   selectOnly?: boolean;
+  onAddWarehouse?: () => void;
 }
 
 export default function WarehouseSelect({
@@ -21,6 +22,7 @@ export default function WarehouseSelect({
   onChange,
   label,
   selectOnly = false,
+  onAddWarehouse,
 }: Props) {
   const { data: warehouses = [], isLoading } = useWarehouseContext();
   const productsQuery = useProductContext();
@@ -50,9 +52,18 @@ export default function WarehouseSelect({
   if (selectOnly) {
     return (
       <div className="text-right">
-        <label className="block mb-1 text-sm font-medium">
-          {label || "المستودع"}
-        </label>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label className="text-sm font-medium">{label || "المستودع"}</label>
+          {onAddWarehouse && (
+            <button
+              type="button"
+              onClick={onAddWarehouse}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              + مستودع جديد
+            </button>
+          )}
+        </div>
         <Select
           disabled={isLoading || selectOptions.length === 0}
           value={value || ""}
@@ -82,6 +93,17 @@ export default function WarehouseSelect({
           value={value}
           options={options}
           onChange={(e: any) => onChange(e.target.value)}
+          labelAction={
+            onAddWarehouse && (
+              <button
+                type="button"
+                onClick={onAddWarehouse}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                + مستودع جديد
+              </button>
+            )
+          }
         />
       )}
 

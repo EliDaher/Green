@@ -27,9 +27,15 @@ import CardHeader from "@mui/material/CardHeader";
 import Skeleton from "@mui/material/Skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { PDFDownloadLink } from "@react-pdf/renderer";
+import CustomerPDF from "@/components/pdf/CustomerPDF";
+import PdfDocument from "@/components/pdf/PdfDocument";
+import { supplierStatementOperations } from "@/components/pdf/supplierStatement";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import CashboxSelector from "@/components/FinancialStatement/CashboxSelector";
+import { CashboxId } from "@/services/cashboxes";
 
 export default function SupplierDetails() {
   const navigate = useNavigate();
@@ -46,6 +52,7 @@ export default function SupplierDetails() {
   const [reason, setReason] = useState("");
   const [currency, setCurrency] = useState("");
   const [exchangeRate, setExchangeRate] = useState(1);
+  const [cashboxId, setCashboxId] = useState<CashboxId>("cash");
   const [openRowId, setOpenRowId] = useState<string>(null);
 
   const queryClient = useQueryClient();
@@ -58,7 +65,17 @@ export default function SupplierDetails() {
     enabled: !!supplierId,
   });
 
-  console.log(data)
+  const savedSupplier = data?.data;
+  const statement = useMemo(() => savedSupplier && (
+    <PdfDocument>
+      <CustomerPDF
+        supplierStatement
+        customerName={savedSupplier.name}
+        balance={savedSupplier.balance ?? 0}
+        operations={supplierStatementOperations(savedSupplier)}
+      />
+    </PdfDocument>
+  ), [savedSupplier]);
 
   // ✅ تحديث الحالة عند وصول البيانات
   useEffect(() => {
@@ -207,6 +224,18 @@ export default function SupplierDetails() {
             />
 
             <div className="grid grid-cols-2 gap-4">
+              {statement && (
+                <Button asChild variant="outline" className="col-span-2">
+                  <PDFDownloadLink
+                    document={statement}
+                    fileName={`كشف_حساب_المورد_${savedSupplier.name}.pdf`}
+                  >
+                    {({ loading, error }) => error
+                      ? "تعذّر إنشاء كشف الحساب"
+                      : loading ? "جاري إنشاء كشف الحساب…" : "حفظ كشف الحساب PDF"}
+                  </PDFDownloadLink>
+                </Button>
+              )}
               {/* دفعة من المورد */}
               <PopupForm
                 title="دفعة من المورد"
@@ -240,6 +269,7 @@ export default function SupplierDetails() {
                       currency: currency,
                       exchangeRate: exchangeRate,
                       amount_base: amount,
+                      cashboxId,
                     });
                   }}
                 >
@@ -257,18 +287,7 @@ export default function SupplierDetails() {
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                   />
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="w-full mt-6">
-                      <SelectValue placeholder="العملة المدفوع بها" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {["SYP", "USD"].map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency || "USD"} onCurrencyChange={setCurrency} />
                   <FormInput
                     id="exchangeRate"
                     label="سعر الصرف"
@@ -307,6 +326,7 @@ export default function SupplierDetails() {
                       currency: currency,
                       exchangeRate: exchangeRate,
                       amount_base: -amount,
+                      cashboxId,
                     });
                   }}
                 >
@@ -324,18 +344,7 @@ export default function SupplierDetails() {
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                   />
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="w-full mt-6">
-                      <SelectValue placeholder="العملة المدفوع بها" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {["SYP", "USD"].map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency || "USD"} onCurrencyChange={setCurrency} />
                   <FormInput
                     id="exchangeRate"
                     label="سعر الصرف"

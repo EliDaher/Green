@@ -330,9 +330,7 @@ const transfersColumns = [
               data={data ? Object.values(data.sells) : []}
               columns={salesColumns}
               onRowClick={(row) => {
-                navigate("/customerDetails", {
-                  state: { id: row.customerId },
-                });
+                if (row.customerId) navigate(`/customers/${encodeURIComponent(row.customerId)}`);
               }}
             />
             <DataTable

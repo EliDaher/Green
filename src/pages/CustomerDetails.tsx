@@ -31,13 +31,27 @@ import { PDFDownloadLink } from "@react-pdf/renderer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FileText, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import CashboxSelector from "@/components/FinancialStatement/CashboxSelector";
+import { CashboxId } from "@/services/cashboxes";
 
 export default function CustomerDetails() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  if (!id?.trim()) {
+    const legacyId = state?.id;
+    const target = typeof legacyId === "string" && legacyId.trim()
+      ? `/customers/${encodeURIComponent(legacyId)}`
+      : "/customers";
+    return <Navigate to={target} replace />;
+  }
+  return <CustomerDetailsContent key={id} customerId={id} />;
+}
+
+function CustomerDetailsContent({ customerId }: { customerId: string }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const customerId = location.state;
   const [isOpenTo, setIsOpenTo] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [amount, setAmount] = useState(0);
@@ -55,6 +69,7 @@ export default function CustomerDetails() {
   const [reason, setReason] = useState("");
   const [currency, setCurrency] = useState("");
   const [exchangeRate, setExchangeRate] = useState(1);
+  const [cashboxId, setCashboxId] = useState<CashboxId>("cash");
 
   const resetReturnForm = () => {
     setOpenReturnId(null);
@@ -127,10 +142,10 @@ export default function CustomerDetails() {
 
   const [customer, setCustomer] = useState<any>({});
 
-  const { data, isLoading } = useQuery({
+  const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["customer-details", customerId],
     queryFn: () => getCustomerById(customerId),
-    enabled: !!customerId,
+    retry: (count, error) => !(isAxiosError(error) && error.response?.status === 404) && count < 2,
   });
 
   useEffect(() => {
@@ -138,6 +153,26 @@ export default function CustomerDetails() {
       setCustomer(data.data);
     }
   }, [data]);
+
+  if (!data?.data) {
+    const notFound = isAxiosError(error) && error.response?.status === 404;
+    return (
+      <DashboardLayout>
+        <div className="space-y-4" dir="rtl">
+          <h1 className="text-3xl font-bold">بيانات الزبون</h1>
+          {isLoading ? (
+            <Skeleton aria-label="جاري تحميل بيانات الزبون" className="h-48 w-full" />
+          ) : (
+            <>
+              <p role="alert">{notFound ? "الزبون غير موجود." : "تعذّر جلب بيانات الزبون."}</p>
+              {!notFound && <Button onClick={() => void refetch()}>إعادة المحاولة</Button>}
+            </>
+          )}
+          <Button asChild variant="outline"><Link to="/customers">قائمة الزبائن</Link></Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   const paymentsColumns = [
     { label: "المعرف", key: "id", hidden: true },
@@ -221,7 +256,7 @@ export default function CustomerDetails() {
               <CustomerPaymentForm
                 isOpen={isOpen}
                 setIsOpen={setIsOpen}
-                customerData={customerId}
+                customerId={customerId}
               />
               {/* إضافة دفعة */}
               <PopupForm
@@ -247,7 +282,7 @@ export default function CustomerDetails() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     payCustomerDebtMutation.mutate({
-                      customerId: customerId.id,
+                      customerId,
                       amount:
                         currency == "USD"
                           ? -amount
@@ -256,6 +291,7 @@ export default function CustomerDetails() {
                       currency: currency,
                       exchangeRate: exchangeRate,
                       amount_base: -amount,
+                      cashboxId,
                     });
                   }}
                 >
@@ -277,18 +313,7 @@ export default function CustomerDetails() {
                   {!(isDebt == "debt") && (
                     <>
                       {" "}
-                      <Select value={currency} onValueChange={setCurrency}>
-                        <SelectTrigger className="w-full mt-6">
-                          <SelectValue placeholder="العملة المدفوع بها" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {["SYP", "USD"].map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency || "USD"} onCurrencyChange={setCurrency} />
                       <FormInput
                         id="exchangeRate"
                         label="سعر الصرف"

@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 type PopupFormProps = {
   title?: string;
@@ -8,6 +9,9 @@ type PopupFormProps = {
   children: ReactNode;
   isOpen: boolean;
   setIsOpen: (value: boolean) => void;
+  footer?: ReactNode;
+  dialogClassName?: string;
+  contentClassName?: string;
 };
 
 export default function PopupForm({
@@ -16,6 +20,9 @@ export default function PopupForm({
   children,
   isOpen,
   setIsOpen,
+  footer,
+  dialogClassName,
+  contentClassName,
 }: PopupFormProps) {
   return (
     <>
@@ -47,14 +54,18 @@ export default function PopupForm({
               exit={{ opacity: 0 }}
             >
               <motion.div
-                className="bg-gradient-to-bl from-primary-50 to-background w-full max-w-lg rounded-2xl shadow-xl p-6 relative"
+                className={cn(
+                  "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-2xl bg-gradient-to-bl from-primary-50 to-background shadow-xl",
+                  "max-w-lg",
+                  dialogClassName,
+                )}
                 initial={{ scale: 0.9, y: 40, opacity: 0 }}
                 animate={{ scale: 1, y: 0, opacity: 1 }}
                 exit={{ scale: 0.9, y: 40, opacity: 0 }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex flex-row justify-between items-center mb-4">
+                <div className="flex shrink-0 flex-row items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
                   <h2 className="text-xl font-semibold text-foreground">
                     {title}
                   </h2>
@@ -68,9 +79,14 @@ export default function PopupForm({
                 </div>
 
                 {/* المحتوى */}
-                <div className="space-y-4 p-1 max-h-[80vh] overflow-y-auto">
+                <div className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6", contentClassName)}>
                   {children}
                 </div>
+                {footer && (
+                  <div className="shrink-0 border-t border-border/60 bg-background/80 px-5 py-3 backdrop-blur sm:px-6">
+                    {footer}
+                  </div>
+                )}
               </motion.div>
             </motion.div>
           </>

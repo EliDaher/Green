@@ -70,14 +70,9 @@ export async function addCustomer({
   }
 }
 
-export async function getCustomerById({ id }: { id: string }) {
-  try {
-    const response = await apiClient.post("/api/customers/byId", { id });
-    return response.data;
-  } catch (err) {
-    console.error("خطأ في جلب المورد:", err);
-    throw new Error("خطأ أثناء جلب العميل بواسطة المعرف");
-  }
+export async function getCustomerById(id: string) {
+  const response = await apiClient.post("/api/customers/byId", { id });
+  return response.data;
 }
 
 

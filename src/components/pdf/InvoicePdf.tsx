@@ -1,7 +1,7 @@
 import { formatNumber, decimal } from "@/lib/numbers";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
 
-export default function InvoicePdf({ sell }: { sell: any }) {
+export default function InvoicePdf({ sell, quote = false }: { sell: any; quote?: boolean }) {
   const products = sell?.products || [];
   const discount = Number(sell?.discount || 0);
   const totalPrice = Number(sell?.totalPrice || 0);
@@ -9,7 +9,7 @@ export default function InvoicePdf({ sell }: { sell: any }) {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Green</Text>
-      <Text style={styles.title}>فاتورة بيع</Text>
+      <Text style={styles.title}>{quote ? "عرض سعر" : "فاتورة بيع"}</Text>
 
       <View style={styles.section}>
         <View style={styles.infoRow}>
@@ -30,9 +30,14 @@ export default function InvoicePdf({ sell }: { sell: any }) {
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.label}>:رقم الفاتورة</Text>
+          <Text style={styles.label}>{quote ? ":رقم العرض" : ":رقم الفاتورة"}</Text>
           <Text style={[styles.value, styles.ltr]}>{sell?.id || "-"}</Text>
         </View>
+        {quote && sell.expiresOn && <View style={styles.infoRow}>
+          <Text style={styles.label}>:صالح حتى</Text>
+          <Text style={[styles.value, styles.ltr]}>{sell.expiresOn}</Text>
+        </View>}
+        {quote && sell.notes && <Text style={styles.value}>{sell.notes}</Text>}
       </View>
 
       <View style={styles.table}>

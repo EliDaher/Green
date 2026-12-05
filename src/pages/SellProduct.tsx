@@ -6,7 +6,6 @@ import ProductsTable from '@/components/sellProduct/ProductsTable'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import FormInput from '@/components/ui/custom/FormInput'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { customerSummaryKey } from '@/services/customer'
 import { useCustomerPage } from "@/hooks/useCustomerPage";
 import getAllProducts from '@/services/products'
@@ -14,11 +13,15 @@ import { sell, sellProducts } from '@/services/transaction'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import CashboxSelector from '@/components/FinancialStatement/CashboxSelector'
+import { CashboxId } from '@/services/cashboxes'
+import api from "@/lib/axios";
 
 export default function SellProduct() {
 
   const [isOpen, setIsOpen] = React.useState(false)
   const [selectedProducts, setSelectedProducts] = useState([]);
+  const [productTableVersion, setProductTableVersion] = useState(0);
   const [discount, setDiscount] = useState('');
   const [Amount, setAmount] = useState('');
   const [finalAmount, setFinalAmount] = useState(0);
@@ -29,6 +32,7 @@ export default function SellProduct() {
   const queryClient = useQueryClient();
   const [currency, setCurrency] = useState('')
   const [exchangeRate, setExchangeRate] = useState(1)
+  const [cashboxId, setCashboxId] = useState<CashboxId>('cash')
 
 
   const sellProductMutation = useMutation({
@@ -38,6 +42,8 @@ export default function SellProduct() {
         toast.success("تم بيع المنتج بنجاح!");
 
         setSelectedProducts([]);
+        setProductTableVersion(version => version + 1);
+        void queryClient.invalidateQueries({ queryKey: ["products-table"] });
         setDiscount('');
         setAmount('');
         setFinalAmount(0);
@@ -52,7 +58,7 @@ export default function SellProduct() {
       },
       onError: (error) => {
         console.error(error);
-        toast.error("حدث خطأ أثناء بيع المنتج");
+        toast.error(error instanceof Error ? error.message : "حدث خطأ أثناء بيع المنتج");
       }
   });
 
@@ -62,6 +68,15 @@ export default function SellProduct() {
     queryKey: ["products-table"],
     queryFn: getAllProducts,
   });
+  const { data: holds, isError: holdsError } = useQuery<[string, number][]>({
+    queryKey: ["quotes", "availability"],
+    queryFn: async () => (await api.get("/api/quotes/availability")).data,
+    refetchInterval: 30_000,
+  });
+  const reserved = new Map(holds);
+  const availableProducts = (products || []).map(p => ({
+    ...p, quantity: Math.max(0, roundNumber(decimal(p.quantity || 0).minus(reserved.get(JSON.stringify([p.warehouse, p.id])) || 0))),
+  }));
 
   useEffect(() => {
     setFinalAmount(roundNumber(decimal(Amount || 0).minus(roundNumber(discount || 0))))
@@ -103,8 +118,10 @@ export default function SellProduct() {
             />
           </div>
           <div className='md:col-span-2'>
+            {holdsError && <p role="alert">تعذّر تحميل الكميات المحجوزة.</p>}
             <ProductsTable 
-              products={products} 
+              key={productTableVersion}
+              products={availableProducts} 
               setAmount={setAmount}
               onChange={(selected) => setSelectedProducts(selected)}
             />
@@ -127,7 +144,7 @@ export default function SellProduct() {
               id='discount-amount'
               type='text'
               value={finalAmount.toString()}
-              onChange={e => {}}
+              disabled
             />
 
             <FormInput
@@ -154,18 +171,10 @@ export default function SellProduct() {
             />}
 
             
-            {!(isDebt == 'debt') && <> <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="w-full mt-6">
-                <SelectValue placeholder="العملة المدفوع بها" />
-              </SelectTrigger>
-              <SelectContent>
-                {(['SYP', 'USD'].map((c) => 
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>            
+            {!(isDebt == 'debt') && <> 
+            <div className="md:col-span-2">
+              <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency || "USD"} onCurrencyChange={setCurrency} />
+            </div>
             <FormInput
               id='exchangeRate'
               label="سعر الصرف"
@@ -177,6 +186,7 @@ export default function SellProduct() {
             <Button 
               className='w-full md:col-span-2'
               variant='accent'
+              disabled={productsLoading || !holds || sellProductMutation.isPending}
               onClick={(e) => {
                 e.preventDefault()
 
@@ -195,6 +205,7 @@ export default function SellProduct() {
                   currency: currency,
                   exchangeRate: exchangeRate,
                   amount_base: roundNumber(decimal(finalAmount).times(roundNumber(exchangeRate))),
+                  cashboxId,
                   partValue: Number(partValue),
                   ...(operationDate ? { date: operationDate } : {}),
                 })

@@ -6,34 +6,37 @@ export interface Operations {
   date: string;
   toTheCustoemr: number;
   fromCustomer: number;
+  receivedFromSupplier?: number;
 }
 
 interface CustomerPDFProp {
   customerName: string;
   balance: number;
   operations: Operations[];
+  supplierStatement?: boolean;
 }
 
 export default function CustomerPDF({
   customerName,
   balance,
   operations,
+  supplierStatement = false,
 }: CustomerPDFProp) {
   return (
     <View style={styles.container}>
       {/* Header */}
       <Text style={styles.header}>Green</Text>
-      <Text style={styles.title}>فاتورة بيع</Text>
+      <Text style={styles.title}>{supplierStatement ? "كشف حساب المورد" : "فاتورة بيع"}</Text>
 
       {/* Customer Info */}
       <View style={styles.section}>
         <View style={styles.infoRow}>
-          <Text>:اسم الزبون</Text>
+          <Text>{supplierStatement ? ":اسم المورد" : ":اسم الزبون"}</Text>
           <Text>{customerName}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text>:معرف الزبون</Text>
+          <Text>{supplierStatement ? ":الرصيد" : ":معرف الزبون"}</Text>
           <Text style={styles.ltr}>{formatNumber(balance)}</Text>
         </View>
       </View>
@@ -43,20 +46,25 @@ export default function CustomerPDF({
         {/* Table Header */}
         <View style={[styles.row, styles.rowHeader]}>
           <Text style={styles.cellDetails}>تفاصيل</Text>
-          <Text style={styles.cellDate}>تاريخ الدفعة</Text>
-          <Text style={styles.cellFromCustomer}>دفعات من الزبون</Text>
-          <Text style={styles.cellToCustomer}>فواتير عليه</Text>
+          <Text style={styles.cellDate}>{supplierStatement ? "التاريخ" : "تاريخ الدفعة"}</Text>
+          <Text style={styles.cellFromCustomer}>{supplierStatement ? "مدفوع للمورد" : "دفعات من الزبون"}</Text>
+          {supplierStatement && <Text style={styles.cellFromCustomer}>مستلم من المورد</Text>}
+          <Text style={styles.cellToCustomer}>{supplierStatement ? "مشتريات من المورد" : "فواتير عليه"}</Text>
         </View>
 
         {/* Table Rows */}
         {operations.map((p, i) => (
-          <View key={i} style={styles.row}>
+          <View key={i} style={styles.row} wrap={!supplierStatement}>
             <Text style={styles.cellDetails}>{p?.details}</Text>
             <Text style={styles.cellDate}>{p?.date}</Text>
             <Text style={styles.cellFromCustomer}>{formatNumber(p?.fromCustomer)}</Text>
+            {supplierStatement && <Text style={styles.cellFromCustomer}>{formatNumber(p.receivedFromSupplier ?? 0)}</Text>}
             <Text style={styles.cellToCustomer}>{formatNumber(p?.toTheCustoemr)}</Text>
           </View>
         ))}
+        {supplierStatement && operations.length === 0 && (
+          <Text style={styles.footer}>لا توجد معاملات</Text>
+        )}
       </View>
 
       {/* Discount */}

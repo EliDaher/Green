@@ -33,7 +33,7 @@ export async function createNewWarehouse(name: string, location?: string): Promi
   try {
     const response = await apiClient.post("/api/warehouses/", { name, location });
 
-    const result = response.data;
+    const result = response.data.data;
 
     return result;
   } catch (err) {

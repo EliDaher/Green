@@ -5,17 +5,18 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createNewWarehouse } from "@/services/warehouse";
+import { createNewWarehouse, Warehouse } from "@/services/warehouse";
 import FormInput from "../ui/custom/FormInput";
 
 type AddWarehouseProps = {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
+  onCreated?: (warehouse: Warehouse) => void;
 };
 
 type FormValues = z.infer<typeof addWarehouseSchema>;
 
-const AddWarehouse = ({ isOpen, setIsOpen }: AddWarehouseProps) => {
+const AddWarehouse = ({ isOpen, setIsOpen, onCreated }: AddWarehouseProps) => {
   const queryClient = useQueryClient();
 
   const {
@@ -34,10 +35,11 @@ const AddWarehouse = ({ isOpen, setIsOpen }: AddWarehouseProps) => {
   const addWarehouseMutation = useMutation({
     mutationFn: (data: FormValues) =>
       createNewWarehouse(data.name, data.location),
-    onSuccess: () => {
+    onSuccess: (warehouse) => {
       reset();
       setIsOpen(false);
       queryClient.invalidateQueries({ queryKey: ["warehouses-table"] });
+      onCreated?.(warehouse);
     },
   });
 

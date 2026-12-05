@@ -49,9 +49,7 @@ export default function Customer() {
           isLoading={isLoading}
           remote={controls}
           onRowClick={(row) => {
-            navigate("/customerDetails", {
-              state: { id: row.id },
-            });
+            if (row.id) navigate(`/customers/${encodeURIComponent(row.id)}`);
           }}
         />
       </DashboardLayout>

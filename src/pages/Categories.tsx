@@ -7,6 +7,9 @@ import { useProductsGrouping } from "@/hooks/useProductsGrouping";
 import { Eye, Search } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import CreateCategoryForm from "@/components/Categories/CreateCategoryForm";
+import { useCategories } from "@/hooks/useCategories";
 
 const Categories = () => {
 
@@ -14,14 +17,26 @@ const Categories = () => {
 
     const { isLoading } = useProducts(); 
     const { groupByCategory } = useProductsGrouping();
+    const { data: savedCategories = [], isLoading: categoriesLoading } = useCategories();
 
     const groupedProducts = groupByCategory();
 
     const [search, setSearch] = useState("");
     
-    const filteredCategories = Object.entries(groupedProducts).filter(([category]) =>
-      category.toLowerCase().includes(search.toLowerCase()),
+    const categories = Array.from(
+      new Map(
+        [...savedCategories.map((category) => category.name), ...Object.keys(groupedProducts)]
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name) => [name.toLocaleLowerCase(), name]),
+      ).values(),
+    ).map((name) => [name, groupedProducts[name] ?? []] as const);
+
+    const filteredCategories = categories.filter(([category]) =>
+      category.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
     );
+
+    const [openCreateForm, setOpenCreateForm] = useState(false);
 
   return (
     <DashboardLayout>
@@ -30,7 +45,8 @@ const Categories = () => {
           <p className="text-lg font-medium">لا يوجد اصناف مطابقة للبحث</p>
         </div>
       )}
-      {isLoading ? (
+      <CreateCategoryForm isOpen={openCreateForm} setIsOpen={setOpenCreateForm} />
+      {isLoading || categoriesLoading ? (
         <Loading />
       ) : (
         <>
@@ -45,6 +61,9 @@ const Categories = () => {
               </div>
 
               <div className="flex w-full gap-2 sm:w-auto">
+                <Button onClick={() => setOpenCreateForm(true)}>
+                  إضافة صنف
+                </Button>
                 {/* Search */}
                 <div className="relative w-full sm:w-[260px]">
                   <Search

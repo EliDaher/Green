@@ -2,18 +2,23 @@ import { decimal, roundNumber } from "@/lib/numbers";
 import React, { useState } from "react";
 import PopupForm from "../ui/custom/PopupForm";
 import { Button } from "../ui/button";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPayment, Payment } from "@/services/payments";
 import FormInput from "../ui/custom/FormInput";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { toast } from "sonner";
+import CashboxSelector from "./CashboxSelector";
+import { CashboxId } from "@/services/cashboxes";
 
 export default function AddBalanceForm({isOpen, setIsOpen, className}: {isOpen: boolean; setIsOpen: React.Dispatch<React.SetStateAction<boolean>>; className?: string}) {
+    const queryClient = useQueryClient();
     
     const [amount, setAmount] = useState<number>(0);
     const [note, setNote] = useState<string>("");
+    const [operationOwner, setOperationOwner] = useState("");
     const [currency, setCurrency] = useState<string>("USD");
     const [exchangeRate, setExchangeRate] = useState<number>(1);
+    const [cashboxId, setCashboxId] = useState<CashboxId>("cash");
 
     const createPaymentMutate = useMutation({
         mutationFn: (dataToSend: Payment) =>
@@ -21,6 +26,11 @@ export default function AddBalanceForm({isOpen, setIsOpen, className}: {isOpen: 
         onSuccess: () => {
           toast.success("تم اضافة الدفعة!");
           setIsOpen(false);
+          setAmount(0);
+          setNote("");
+          setOperationOwner("");
+          void queryClient.invalidateQueries({ queryKey: ["payments-table"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashbox-balances"] });
         },
         onError: (error) => {
           console.error(error);
@@ -74,9 +84,11 @@ export default function AddBalanceForm({isOpen, setIsOpen, className}: {isOpen: 
                     ? amount
                     : roundNumber(decimal(roundNumber(amount)).div(roundNumber(exchangeRate))),
                 note,
+                operationOwner: operationOwner.trim(),
                 currency: currency,
                 exchangeRate: exchangeRate,
                 amount_base: amount,
+                cashboxId,
                 type: "income",
                 source: "cashbox",
                 balanceApplied: false,
@@ -98,23 +110,17 @@ export default function AddBalanceForm({isOpen, setIsOpen, className}: {isOpen: 
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
+            <FormInput
+              label="اسم صاحب العملية (اختياري)"
+              id="income-operation-owner"
+              type="text"
+              value={operationOwner}
+              onChange={(e) => setOperationOwner(e.target.value)}
+            />
 
             {
               <>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger className="w-full mt-6">
-                    <SelectValue placeholder="العملة المدفوع بها" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {["SYP", "USD"].map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
+                <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency} onCurrencyChange={setCurrency} />
                 <FormInput
                   id="exchangeRate"
                   label="سعر الصرف"

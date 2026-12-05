@@ -1,4 +1,5 @@
 import apiClient from "@/lib/axios";
+import { CashboxId } from "./cashboxes";
 
 export interface sell {
   id?: string; // معرّف الفاتورة
@@ -20,6 +21,7 @@ export interface sell {
   currency: string;
   exchangeRate: number;
   amount_base: number;
+  cashboxId?: CashboxId;
   partValue: number;
   discount?: number;
 }
@@ -64,6 +66,7 @@ export interface purchase {
   currency: string;
   exchangeRate: number;
   amount_base: number;
+  cashboxId?: CashboxId;
   remainingDebt: number;
   date?: string;
 }
@@ -146,6 +149,7 @@ export async function payCustomerDebt(dataToSend: {
   currency: string;
   exchangeRate: number;
   amount_base: number;
+  cashboxId?: CashboxId;
 }) {
   try {
     const response = await apiClient.post("/api/transactions/customerPayment", {
@@ -159,6 +163,7 @@ export async function payCustomerDebt(dataToSend: {
         type: "income",
         source: "manual",
         balanceApplied: true,
+        cashboxId: dataToSend.cashboxId,
       },
     });
     return response.data;
@@ -180,6 +185,7 @@ export async function paySupplierDebt(dataToSend: {
   currency: string;
   exchangeRate: number;
   amount_base: number;
+  cashboxId?: CashboxId;
 }) {
   try {
     const response = await apiClient.post("/api/transactions/supplierPayment", {
@@ -193,6 +199,7 @@ export async function paySupplierDebt(dataToSend: {
         type: "expense",
         source: "manual",
         balanceApplied: true,
+        cashboxId: dataToSend.cashboxId,
       },
     });
     return response.data;

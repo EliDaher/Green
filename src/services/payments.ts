@@ -1,9 +1,10 @@
 import apiClient from "@/lib/axios";
+import { CashboxId } from "./cashboxes";
 
 export interface Payment {
   id?: string;
   type: string,
-  source?: "manual" | "cashbox" | "generated",
+  source?: "manual" | "cashbox" | "generated" | "cashbox_transfer",
   balanceApplied?: boolean,
   supplierId?: string,
   customerId?: string,
@@ -11,8 +12,11 @@ export interface Payment {
   exchangeRate: number,
   amount_base: number,
   amount: number,
+  cashboxId?: CashboxId,
+  cashboxAmount?: number,
   date?: string,
   note: string
+  operationOwner?: string,
 }
 
 

@@ -14,14 +14,21 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { payCustomerDebt } from "@/services/transaction";
 import { toast } from "sonner";
+import CashboxSelector from "@/components/FinancialStatement/CashboxSelector";
+import { CashboxId } from "@/services/cashboxes";
 
-export default function CustomerPaymentForm({ isOpen, setIsOpen, customerData }) {
+export default function CustomerPaymentForm({ isOpen, setIsOpen, customerId }: {
+  isOpen: boolean;
+  setIsOpen: (isOpen: boolean) => void;
+  customerId: string;
+}) {
   const [isDebt, setIsDebt] = useState<"cash" | "part" | "debt">("cash");
   const [partValue, setPartValue] = useState(0);
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
   const [currency, setCurrency] = useState("");
   const [exchangeRate, setExchangeRate] = useState(1);
+  const [cashboxId, setCashboxId] = useState<CashboxId>("cash");
 
   const queryClient = useQueryClient();
 
@@ -67,7 +74,7 @@ export default function CustomerPaymentForm({ isOpen, setIsOpen, customerData })
         onSubmit={(e) => {
           e.preventDefault();
           payCustomerDebtMutation.mutate({
-            customerId: customerData.id,
+            customerId,
             amount:
               currency == "USD"
                 ? amount
@@ -76,6 +83,7 @@ export default function CustomerPaymentForm({ isOpen, setIsOpen, customerData })
             currency: currency,
             exchangeRate: exchangeRate,
             amount_base: amount,
+            cashboxId,
           });
         }}
       >
@@ -97,18 +105,7 @@ export default function CustomerPaymentForm({ isOpen, setIsOpen, customerData })
         {!(isDebt == "debt") && (
           <>
             {" "}
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="w-full mt-6">
-                <SelectValue placeholder="العملة المدفوع بها" />
-              </SelectTrigger>
-              <SelectContent>
-                {["SYP", "USD"].map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CashboxSelector cashboxId={cashboxId} onCashboxChange={setCashboxId} currency={currency || "USD"} onCurrencyChange={setCurrency} />
             <FormInput
               id="exchangeRate"
               label="سعر الصرف"

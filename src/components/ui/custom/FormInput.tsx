@@ -1,4 +1,4 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, ReactNode } from "react";
 import { Input } from "../input";
 import {
   Select,
@@ -12,17 +12,21 @@ type FormInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   error?: string;
   options?: { id: string; name: string }[];
+  labelAction?: ReactNode;
 };
 
 const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
-  ({ options, label, error, className, ...props }, ref) => {
+  ({ options, label, error, className, labelAction, ...props }, ref) => {
     // ==========================
     //      SELECT MODE
     // ==========================
     if (options && options.length > 0 && props.value !== "other") {
       return (
         <div className="text-right">
-          <label className="block mb-1 text-sm font-medium">{label}</label>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label className="text-sm font-medium">{label}</label>
+            {labelAction}
+          </div>
 
           <Select
             value={props.value ? String(props.value) : ""}
@@ -57,9 +61,10 @@ const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
     // ==========================
     return (
       <div className="text-right">
-        <label className="block mb-1 text-sm font-medium text-foreground">
-          {label}
-        </label>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label className="text-sm font-medium text-foreground">{label}</label>
+          {labelAction}
+        </div>
 
         <Input
           ref={ref} // ✅ الآن ref صحيح
